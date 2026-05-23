@@ -11,7 +11,7 @@ $role_aktif = $_SESSION['role'];
 $nama_user  = $_SESSION['nama'];
 
 if ($role_aktif === 'mahasiswa') {
-    header("Location: master_krs.php");
+    header("Location: pendaftaran_fakultas.php");
     exit;
 }
 
@@ -37,32 +37,35 @@ try {
         }
     }
 
-    // CREATE & UPDATE (Sysadmin & Petugas KRS)
+    // UPDATE (Sysadmin & Petugas PMB)
     if ($_SERVER["REQUEST_METHOD"] == "POST") {
-        if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_krs') {
+        if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb') {
             $nim = $_POST['nim']; $nama = $_POST['nama']; $ipk = $_POST['ipk'];
-            if (isset($_POST['tambah'])) {
-                if ($role_aktif === 'sysadmin') {
-                    $stmt = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk) VALUES (?, ?, ?)");
-                    $stmt->bind_param("ssd", $nim, $nama, $ipk);
+            if (isset($_POST['perbarui'])) {
+                $conn->begin_transaction();
+                try {
+                    $stmt = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE nim = ?");
+                    $stmt->bind_param("sds", $nama, $ipk, $nim);
                     $stmt->execute();
-                    $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data mahasiswa baru berhasil ditambahkan!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
                     $stmt->close();
-                } else {
-                    $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Akses Ditolak: Anda tidak memiliki izin untuk menambah data.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+                    
+                    $stmt_upd_akun = $conn->prepare("UPDATE akun a JOIN mahasiswa m ON a.id = m.akun_id SET a.nama = ? WHERE m.nim = ?");
+                    $stmt_upd_akun->bind_param("ss", $nama, $nim);
+                    $stmt_upd_akun->execute();
+                    $stmt_upd_akun->close();
+
+                    $conn->commit();
+                    $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data profil mahasiswa berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+                } catch (Exception $e) {
+                    $conn->rollback();
+                    $pesan = "<div class='alert alert-danger'>Gagal memperbarui data: " . $e->getMessage() . "</div>";
                 }
-            } elseif (isset($_POST['perbarui'])) {
-                $stmt = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE nim = ?");
-                $stmt->bind_param("sds", $nama, $ipk, $nim);
-                $stmt->execute();
-                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data mahasiswa berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-                $stmt->close();
             }
         }
     }
 
     // AMBIL DATA UNTUK FORM UPDATE
-    if (isset($_GET['edit']) && ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_krs')) {
+    if (isset($_GET['edit']) && ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb')) {
         $edit_mode = true;
         $nim_target = $_GET['edit'];
         $stmt = $conn->prepare("SELECT nim, nama, ipk FROM mahasiswa WHERE nim = ?");
@@ -84,29 +87,29 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Data - SI-MAHA</title>
+    <title>Kelola Data - SI-PMB</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
 
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4 shadow-sm">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="master_mahasiswa.php">SI-MAHA</a>
+            <a class="navbar-brand fw-bold" href="master_mahasiswa.php">SI-PMB</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
-                    <?php if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_krs'): ?>
+                    <?php if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb'): ?>
                         <li class="nav-item">
                             <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'master_mahasiswa.php' ? 'active fw-bold' : '' ?>" href="master_mahasiswa.php">🎓 Manajemen Mahasiswa</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'master_krs.php' ? 'active fw-bold' : '' ?>" href="master_krs.php">📚 Manajemen KRS</a>
+                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'pendaftaran_fakultas.php' ? 'active fw-bold' : '' ?>" href="pendaftaran_fakultas.php">🏫 Pendaftaran Fakultas</a>
                         </li>
                     <?php elseif ($role_aktif === 'mahasiswa'): ?>
                         <li class="nav-item">
-                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'master_krs.php' ? 'active fw-bold' : '' ?>" href="master_krs.php">📚 Daftar KRS</a>
+                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'pendaftaran_fakultas.php' ? 'active fw-bold' : '' ?>" href="pendaftaran_fakultas.php">🏫 Daftar Fakultas</a>
                         </li>
                     <?php endif; ?>
                 </ul>
@@ -127,34 +130,30 @@ try {
         <?= $pesan; ?>
 
         <div class="row">
-            <?php if ($role_aktif === 'sysadmin' || ($role_aktif === 'petugas_krs' && $edit_mode)): ?>
+            <?php if ($edit_mode): ?>
             <div class="col-lg-4 mb-4">
                 <div class="card shadow-sm border-0">
                     <div class="card-header bg-white pb-0">
-                        <h5 class="card-title fw-bold text-primary mt-2"><?= $edit_mode ? "Edit Data" : "Tambah Mahasiswa" ?></h5>
+                        <h5 class="card-title fw-bold text-primary mt-2">Edit Data Profil</h5>
                     </div>
                     <div class="card-body">
                         <form action="master_mahasiswa.php" method="POST">
                             <div class="mb-3">
-                                <label class="form-label">NIM</label>
-                                <input type="text" name="nim" class="form-control <?= $edit_mode ? 'bg-light' : '' ?>" value="<?= htmlspecialchars($edit_nim) ?>" <?= $edit_mode ? "readonly" : "placeholder='J3C11...'" ?> required>
+                                <label class="form-label">No. Pendaftaran</label>
+                                <input type="text" name="nim" class="form-control bg-light" value="<?= htmlspecialchars($edit_nim) ?>" readonly required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Nama Lengkap</label>
                                 <input type="text" name="nama" class="form-control" value="<?= htmlspecialchars($edit_nama) ?>" required>
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">IPK</label>
+                                <label class="form-label">Nilai Ujian</label>
                                 <input type="number" step="0.01" min="0" max="4.00" name="ipk" class="form-control" value="<?= htmlspecialchars($edit_ipk) ?>" required>
                             </div>
                             
                             <div class="d-grid gap-2">
-                                <?php if($edit_mode): ?>
-                                    <button type="submit" name="perbarui" class="btn btn-success fw-bold">Simpan Perubahan</button>
-                                    <a href="master_mahasiswa.php" class="btn btn-secondary">Batal</a>
-                                <?php else: ?>
-                                    <button type="submit" name="tambah" class="btn btn-primary fw-bold">Tambah Data</button>
-                                <?php endif; ?>
+                                <button type="submit" name="perbarui" class="btn btn-success fw-bold">Simpan Perubahan</button>
+                                <a href="master_mahasiswa.php" class="btn btn-secondary">Batal</a>
                             </div>
                         </form>
                     </div>
@@ -162,7 +161,7 @@ try {
             </div>
             <?php endif; ?>
 
-            <div class="col-lg-<?= ($role_aktif === 'sysadmin' || ($role_aktif === 'petugas_krs' && $edit_mode)) ? '8' : '12' ?>">
+            <div class="col-lg-<?= $edit_mode ? '8' : '12' ?>">
                 <div class="card shadow-sm border-0">
                     <div class="card-header bg-white d-flex justify-content-between align-items-center pb-0">
                         <h5 class="card-title fw-bold text-secondary mt-2">Daftar Mahasiswa</h5>
@@ -172,10 +171,10 @@ try {
                             <table class="table table-hover table-striped table-bordered align-middle mb-0">
                                 <thead class="table-dark">
                                     <tr>
-                                        <th scope="col">NIM</th>
+                                        <th scope="col">No. Pendaftaran</th>
                                         <th scope="col">Nama Lengkap</th>
-                                        <th scope="col">IPK</th>
-                                        <?php if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_krs'): ?>
+                                        <th scope="col">Nilai Ujian</th>
+                                        <?php if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb'): ?>
                                             <th scope="col" class="text-center" style="width: 150px;">Aksi</th>
                                         <?php endif; ?>
                                     </tr>
@@ -191,7 +190,7 @@ try {
                                                 echo "<td>" . htmlspecialchars($baris['nama']) . "</td>";
                                                 echo "<td><strong>" . htmlspecialchars($baris['ipk']) . "</strong></td>";
                                                 
-                                                if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_krs') {
+                                                if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb') {
                                                     echo "<td class='text-center'>";
                                                     echo "<a href='?edit=" . $baris['nim'] . "' class='btn btn-warning btn-sm me-1'>Edit</a>";
                                                     if ($role_aktif === 'sysadmin') {

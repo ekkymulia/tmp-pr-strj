@@ -40,31 +40,73 @@ try {
         $password_baru = $_POST['password'];
 
         if (isset($_POST['tambah'])) {
-            $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
-            $stmt = $conn->prepare("INSERT INTO akun (username, password, nama, role) VALUES (?, ?, ?, ?)");
-            $stmt->bind_param("ssss", $username, $password_hashed, $nama, $role_user);
-            $stmt->execute();
-            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Akun baru berhasil ditambahkan!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-            $stmt->close();
+            $conn->begin_transaction();
+            try {
+                $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
+                $stmt = $conn->prepare("INSERT INTO akun (username, password, nama, role) VALUES (?, ?, ?, ?)");
+                $stmt->bind_param("ssss", $username, $password_hashed, $nama, $role_user);
+                $stmt->execute();
+                $new_akun_id = $conn->insert_id;
+                $stmt->close();
+                
+                if ($role_user === 'mahasiswa') {
+                    $nim_baru = 'PMB' . str_pad($new_akun_id, 4, '0', STR_PAD_LEFT);
+                    $ipk_awal = 0.00;
+                    $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
+                    $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $new_akun_id);
+                    $stmt_mhs->execute();
+                    $stmt_mhs->close();
+                }
+                
+                $conn->commit();
+                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Akun baru berhasil ditambahkan beserta profil jika Mahasiswa!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            } catch (Exception $e) {
+                $conn->rollback();
+                throw $e;
+            }
         } elseif (isset($_POST['perbarui'])) {
             $id = $_POST['id'];
-            if (!empty($password_baru)) {
-                $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
-                $stmt = $conn->prepare("UPDATE akun SET username = ?, password = ?, nama = ?, role = ? WHERE id = ?");
-                $stmt->bind_param("ssssi", $username, $password_hashed, $nama, $role_user, $id);
-            } else {
-                $stmt = $conn->prepare("UPDATE akun SET username = ?, nama = ?, role = ? WHERE id = ?");
-                $stmt->bind_param("sssi", $username, $nama, $role_user, $id);
+            $conn->begin_transaction();
+            try {
+                if (!empty($password_baru)) {
+                    $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
+                    $stmt = $conn->prepare("UPDATE akun SET username = ?, password = ?, nama = ?, role = ? WHERE id = ?");
+                    $stmt->bind_param("ssssi", $username, $password_hashed, $nama, $role_user, $id);
+                } else {
+                    $stmt = $conn->prepare("UPDATE akun SET username = ?, nama = ?, role = ? WHERE id = ?");
+                    $stmt->bind_param("sssi", $username, $nama, $role_user, $id);
+                }
+                $stmt->execute();
+                $stmt->close();
+                
+                if ($role_user === 'mahasiswa') {
+                    $cek_mhs = $conn->query("SELECT nim FROM mahasiswa WHERE akun_id = $id");
+                    if ($cek_mhs->num_rows == 0) {
+                        $nim_baru = 'PMB' . str_pad($id, 4, '0', STR_PAD_LEFT);
+                        $ipk_awal = 0.00;
+                        $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
+                        $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $id);
+                        $stmt_mhs->execute();
+                        $stmt_mhs->close();
+                    } else {
+                        $stmt_upd = $conn->prepare("UPDATE mahasiswa SET nama = ? WHERE akun_id = ?");
+                        $stmt_upd->bind_param("si", $nama, $id);
+                        $stmt_upd->execute();
+                        $stmt_upd->close();
+                    }
+                }
+                
+                if ($id == $_SESSION['user_id']) {
+                    $_SESSION['nama'] = $nama;
+                    $nama_user = $nama;
+                }
+                
+                $conn->commit();
+                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            } catch (Exception $e) {
+                $conn->rollback();
+                throw $e;
             }
-            $stmt->execute();
-            
-            if ($id == $_SESSION['user_id']) {
-                $_SESSION['nama'] = $nama;
-                $nama_user = $nama;
-            }
-            
-            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-            $stmt->close();
         }
     }
 
@@ -98,29 +140,29 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manajemen Akun - SI-MAHA</title>
+    <title>Manajemen Akun - SI-PMB</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
 
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4 shadow-sm">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="master_mahasiswa.php">SI-MAHA</a>
+            <a class="navbar-brand fw-bold" href="master_mahasiswa.php">SI-PMB</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
-                    <?php if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_krs'): ?>
+                    <?php if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb'): ?>
                         <li class="nav-item">
                             <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'master_mahasiswa.php' ? 'active fw-bold' : '' ?>" href="master_mahasiswa.php">🎓 Manajemen Mahasiswa</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'master_krs.php' ? 'active fw-bold' : '' ?>" href="master_krs.php">📚 Manajemen KRS</a>
+                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'pendaftaran_fakultas.php' ? 'active fw-bold' : '' ?>" href="pendaftaran_fakultas.php">🏫 Pendaftaran Fakultas</a>
                         </li>
                     <?php elseif ($role_aktif === 'mahasiswa'): ?>
                         <li class="nav-item">
-                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'master_krs.php' ? 'active fw-bold' : '' ?>" href="master_krs.php">📚 Daftar KRS</a>
+                            <a class="nav-link <?= basename($_SERVER['PHP_SELF']) == 'pendaftaran_fakultas.php' ? 'active fw-bold' : '' ?>" href="pendaftaran_fakultas.php">🏫 Daftar Fakultas</a>
                         </li>
                     <?php endif; ?>
                 </ul>
@@ -163,7 +205,7 @@ try {
                                 <label class="form-label">Role</label>
                                 <select name="role_user" class="form-select" required>
                                     <option value="sysadmin" <?= $edit_role_user == 'sysadmin' ? 'selected' : '' ?>>Sysadmin</option>
-                                    <option value="petugas_krs" <?= $edit_role_user == 'petugas_krs' ? 'selected' : '' ?>>Petugas KRS</option>
+                                    <option value="petugas_pmb" <?= $edit_role_user == 'petugas_pmb' ? 'selected' : '' ?>>Petugas PMB</option>
                                     <option value="mahasiswa" <?= $edit_role_user == 'mahasiswa' ? 'selected' : '' ?>>Mahasiswa</option>
                                 </select>
                             </div>

@@ -29,7 +29,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $_SESSION['nama']     = $row['nama'];
                 $_SESSION['role']     = $row['role'];
 
-                header("Location: master_mahasiswa.php");
+                if ($_SESSION['role'] === 'mahasiswa') {
+                    header("Location: pendaftaran_fakultas.php");
+                } else {
+                    header("Location: master_mahasiswa.php");
+                }
                 exit;
             } else {
                 $error = "Password yang Anda masukkan salah.";
@@ -50,7 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - SI-MAHA</title>
+    <title>Login - SI-PMB</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light d-flex align-items-center" style="height: 100vh;">
@@ -60,7 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <div class="col-md-5 col-lg-4">
                 <div class="card shadow-sm">
                     <div class="card-body p-4">
-                        <h3 class="text-center mb-4 text-primary fw-bold">SI-MAHA</h3>
+                        <h3 class="text-center mb-4 text-primary fw-bold">SI-PMB</h3>
                         
                         <?php if ($error != ''): ?>
                             <div class="alert alert-danger" role="alert">
