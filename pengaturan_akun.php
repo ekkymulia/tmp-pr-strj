@@ -6,35 +6,30 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 require_once 'config.php';
+require_once 'classes/Akun.php';
+require_once 'classes/Mahasiswa.php';
+
+$akunObj = new Akun($conn);
+$mahasiswaObj = new Mahasiswa($conn);
 $pesan = '';
 $user_id = $_SESSION['user_id'];
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-        $nama_baru = $_POST['nama'];
-        $pwd_baru  = $_POST['password_baru'];
+    $nama_baru = $_POST['nama'];
+    $pwd_baru  = $_POST['password_baru'];
 
-        if (!empty($pwd_baru)) {
-            $pwd_hashed = password_hash($pwd_baru, PASSWORD_DEFAULT);
-            $stmt = $conn->prepare("UPDATE akun SET nama = ?, password = ? WHERE id = ?");
-            $stmt->bind_param("ssi", $nama_baru, $pwd_hashed, $user_id);
-        } else {
-            $stmt = $conn->prepare("UPDATE akun SET nama = ? WHERE id = ?");
-            $stmt->bind_param("si", $nama_baru, $user_id);
-        }
-        $stmt->execute();
-        $stmt->close();
-        
+    if ($akunObj->updateProfilAkun($user_id, $pwd_baru, $nama_baru)) {
         if ($_SESSION['role'] === 'mahasiswa' && isset($_POST['ipk'])) {
             $ipk_baru = $_POST['ipk'];
-            $stmt_mhs = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE akun_id = ?");
-            $stmt_mhs->bind_param("sdi", $nama_baru, $ipk_baru, $user_id);
-            $stmt_mhs->execute();
-            $stmt_mhs->close();
+            $mahasiswaObj->updateProfilByAkunId($user_id, $nama_baru, $ipk_baru);
         }
 
         $_SESSION['nama'] = $nama_baru; 
         $pesan = "<div class='alert alert-success'>Data profil Anda berhasil diperbarui!</div>";
+    } else {
+        $pesan = "<div class='alert alert-danger'>Gagal memperbarui data profil!</div>";
     }
+}
 
     $stmt_fetch = $conn->prepare("
         SELECT a.username, a.nama, a.role, m.nim, m.ipk 

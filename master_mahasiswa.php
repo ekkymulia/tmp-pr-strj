@@ -14,21 +14,23 @@ if ($role_aktif === 'mahasiswa') {
 }
 
 require_once 'config.php';
+require_once 'classes/Mahasiswa.php';
+$mahasiswaObj = new Mahasiswa($conn);
 $pesan = '';
 $edit_mode = false;
 $edit_nim = ''; $edit_nama = ''; $edit_ipk = '';
 
 $edit_nim = ''; $edit_nama = ''; $edit_ipk = '';
 
-// DELETE (Hanya Sysadmin)
+    // DELETE (Hanya Sysadmin)
     if (isset($_GET['hapus'])) {
         if ($role_aktif === 'sysadmin') {
             $nim_hapus = $_GET['hapus'];
-            $stmt = $conn->prepare("DELETE FROM mahasiswa WHERE nim = ?");
-            $stmt->bind_param("s", $nim_hapus);
-            $stmt->execute();
-            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data mahasiswa berhasil dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-            $stmt->close();
+            if ($mahasiswaObj->hapusMahasiswa($nim_hapus)) {
+                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data mahasiswa berhasil dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            } else {
+                $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Gagal menghapus data mahasiswa.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            }
         } else {
             $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Akses Ditolak: Anda tidak memiliki izin untuk menghapus data.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
         }
@@ -39,17 +41,11 @@ $edit_nim = ''; $edit_nama = ''; $edit_ipk = '';
         if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb') {
             $nim = $_POST['nim']; $nama = $_POST['nama']; $ipk = $_POST['ipk'];
             if (isset($_POST['perbarui'])) {
-                $stmt = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE nim = ?");
-                $stmt->bind_param("sds", $nama, $ipk, $nim);
-                $stmt->execute();
-                $stmt->close();
-                
-                $stmt_upd_akun = $conn->prepare("UPDATE akun a JOIN mahasiswa m ON a.id = m.akun_id SET a.nama = ? WHERE m.nim = ?");
-                $stmt_upd_akun->bind_param("ss", $nama, $nim);
-                $stmt_upd_akun->execute();
-                $stmt_upd_akun->close();
-
-                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data profil mahasiswa berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+                if ($mahasiswaObj->updateProfil($nim, $nama, $ipk)) {
+                    $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data profil mahasiswa berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+                } else {
+                    $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Gagal memperbarui data mahasiswa.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+                }
             }
         }
     }
@@ -58,14 +54,10 @@ $edit_nim = ''; $edit_nama = ''; $edit_ipk = '';
     if (isset($_GET['edit']) && ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb')) {
         $edit_mode = true;
         $nim_target = $_GET['edit'];
-        $stmt = $conn->prepare("SELECT nim, nama, ipk FROM mahasiswa WHERE nim = ?");
-        $stmt->bind_param("s", $nim_target);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        if ($row = $result->fetch_assoc()) {
-            $edit_nim = $row['nim']; $edit_nama = $row['nama']; $edit_ipk = $row['ipk'];
+        $profil = $mahasiswaObj->getProfilByNim($nim_target);
+        if ($profil) {
+            $edit_nim = $profil['nim']; $edit_nama = $profil['nama']; $edit_ipk = $profil['ipk'];
         }
-        $stmt->close();
     }
 ?>
 

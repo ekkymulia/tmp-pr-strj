@@ -9,32 +9,28 @@ $error = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     require_once 'config.php';
+    require_once 'classes/Akun.php';
+    
     $username = $_POST['username'];
     $password = $_POST['password'];
 
-    $stmt = $conn->prepare("SELECT id, username, password, nama, role FROM akun WHERE username = ?");
-    $stmt->bind_param("s", $username);
-    $stmt->execute();
-    $result = $stmt->get_result();
+    $akunObj = new Akun($conn);
+    $userData = $akunObj->login($username, $password);
 
-    if ($row = $result->fetch_assoc()) {
-        if (password_verify($password, $row['password'])) {
-            $_SESSION['user_id']  = $row['id'];
-            $_SESSION['username'] = $row['username'];
-            $_SESSION['nama']     = $row['nama'];
-            $_SESSION['role']     = $row['role'];
+    if ($userData) {
+        $_SESSION['user_id']  = $userData['id'];
+        $_SESSION['username'] = $userData['username'];
+        $_SESSION['nama']     = $userData['nama'];
+        $_SESSION['role']     = $userData['role'];
 
-            if ($_SESSION['role'] === 'mahasiswa') {
-                header("Location: pendaftaran_fakultas.php");
-            } else {
-                header("Location: master_mahasiswa.php");
-            }
-            exit;
+        if ($_SESSION['role'] === 'mahasiswa') {
+            header("Location: pendaftaran_fakultas.php");
         } else {
-            $error = "Password yang Anda masukkan salah.";
+            header("Location: master_mahasiswa.php");
         }
+        exit;
     } else {
-        $error = "Username tidak ditemukan.";
+        $error = "Username tidak ditemukan atau Password salah.";
     }
 }
 ?>

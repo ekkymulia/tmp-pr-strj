@@ -12,6 +12,9 @@ $nama_user  = $_SESSION['nama'];
 // (mahasiswa diizinkan untuk melihat/mendaftar pendaftaran mereka sendiri)
 
 require_once 'config.php';
+require_once 'classes/PendaftaranFakultas.php';
+
+$pendaftaranObj = new PendaftaranFakultas($conn);
 $pesan = '';
 
 // Cek dan buat dummy fakultas jika kosong
@@ -29,18 +32,11 @@ $pesan = '';
         $id_hapus = $_GET['hapus'];
         $fakultas_hapus = $_GET['fakultas'];
         
-        $stmt = $conn->prepare("DELETE FROM pendaftaran_fakultas WHERE id_daftar = ?");
-        $stmt->bind_param("i", $id_hapus);
-        if ($stmt->execute()) {
-            $stmt2 = $conn->prepare("UPDATE fakultas SET terisi = terisi - 1 WHERE kode_fakultas = ? AND terisi > 0");
-            $stmt2->bind_param("s", $fakultas_hapus);
-            $stmt2->execute();
-            $stmt2->close();
+        if ($pendaftaranObj->batalDaftar($id_hapus, $fakultas_hapus)) {
             $pesan = "<div class='alert alert-success alert-dismissible fade show'>Data pendaftaran berhasil dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
         } else {
             $pesan = "<div class='alert alert-danger'>Gagal menghapus pendaftaran.</div>";
         }
-        $stmt->close();
     }
 
     // CREATE PENDAFTARAN
@@ -48,25 +44,8 @@ $pesan = '';
         $nim = $_POST['nim'];
         $kode_fakultas = $_POST['kode_fakultas'];
 
-        // Cek apakah mahasiswa sudah mendaftar fakultas ini
-        $cek_daftar = $conn->prepare("SELECT id_daftar FROM pendaftaran_fakultas WHERE nim = ? AND kode_fakultas = ?");
-        $cek_daftar->bind_param("ss", $nim, $kode_fakultas);
-        $cek_daftar->execute();
-        $hasil_cek = $cek_daftar->get_result();
-        
-        if ($hasil_cek->num_rows > 0) {
-            $pesan = "<div class='alert alert-warning alert-dismissible fade show'>Mahasiswa ini sudah terdaftar di fakultas tersebut.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
-        } else {
-            $stmt = $conn->prepare("INSERT INTO pendaftaran_fakultas (nim, kode_fakultas) VALUES (?, ?)");
-            $stmt->bind_param("ss", $nim, $kode_fakultas);
-            if ($stmt->execute()) {
-                $pesan = "<div class='alert alert-success alert-dismissible fade show'>Pendaftaran Fakultas berhasil!<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
-            } else {
-                $pesan = "<div class='alert alert-danger alert-dismissible fade show'>Gagal mendaftar (Mungkin Kuota Penuh).<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
-            }
-            $stmt->close();
-        }
-        $cek_daftar->close();
+        $result = $pendaftaranObj->prosesDaftar($nim, $kode_fakultas);
+        $pesan = "<div class='alert alert-{$result['status']} alert-dismissible fade show'>{$result['message']}<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
     }
 
     // Ambil opsi mahasiswa

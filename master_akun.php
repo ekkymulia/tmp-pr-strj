@@ -10,19 +10,21 @@ $role_aktif = $_SESSION['role'];
 $nama_user  = $_SESSION['nama'];
 
 require_once 'config.php';
+require_once 'classes/Akun.php';
+
+$akunObj = new Akun($conn);
 $pesan = '';
 $edit_mode = false;
 $edit_id = ''; $edit_username = ''; $edit_nama = ''; $edit_role_user = '';
 
-    // DELETE
     if (isset($_GET['hapus'])) {
         $id_hapus = $_GET['hapus'];
         if ($id_hapus != $_SESSION['user_id']) {
-            $stmt = $conn->prepare("DELETE FROM akun WHERE id = ?");
-            $stmt->bind_param("i", $id_hapus);
-            $stmt->execute();
-            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-            $stmt->close();
+            if ($akunObj->hapusAkun($id_hapus)) {
+                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            } else {
+                $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Gagal menghapus data akun.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            }
         } else {
             $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Tidak dapat menghapus akun Anda sendiri.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
         }
@@ -36,59 +38,23 @@ $edit_id = ''; $edit_username = ''; $edit_nama = ''; $edit_role_user = '';
         $password_baru = $_POST['password'];
 
         if (isset($_POST['tambah'])) {
-            $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
-            $stmt = $conn->prepare("INSERT INTO akun (username, password, nama, role) VALUES (?, ?, ?, ?)");
-            $stmt->bind_param("ssss", $username, $password_hashed, $nama, $role_user);
-            $stmt->execute();
-            $new_akun_id = $conn->insert_id;
-            $stmt->close();
-            
-            if ($role_user === 'mahasiswa') {
-                $nim_baru = 'PMB' . str_pad($new_akun_id, 4, '0', STR_PAD_LEFT);
-                $ipk_awal = 0.00;
-                $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
-                $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $new_akun_id);
-                $stmt_mhs->execute();
-                $stmt_mhs->close();
+            if ($akunObj->tambahAkun($username, $password_baru, $nama, $role_user)) {
+                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Akun baru berhasil ditambahkan beserta profil jika Mahasiswa!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            } else {
+                $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Gagal menambahkan akun baru.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
             }
-            
-            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Akun baru berhasil ditambahkan beserta profil jika Mahasiswa!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
         } elseif (isset($_POST['perbarui'])) {
             $id = $_POST['id'];
-            if (!empty($password_baru)) {
-                $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
-                $stmt = $conn->prepare("UPDATE akun SET username = ?, password = ?, nama = ?, role = ? WHERE id = ?");
-                $stmt->bind_param("ssssi", $username, $password_hashed, $nama, $role_user, $id);
-            } else {
-                $stmt = $conn->prepare("UPDATE akun SET username = ?, nama = ?, role = ? WHERE id = ?");
-                $stmt->bind_param("sssi", $username, $nama, $role_user, $id);
-            }
-            $stmt->execute();
-            $stmt->close();
             
-            if ($role_user === 'mahasiswa') {
-                $cek_mhs = $conn->query("SELECT nim FROM mahasiswa WHERE akun_id = $id");
-                if ($cek_mhs->num_rows == 0) {
-                    $nim_baru = 'PMB' . str_pad($id, 4, '0', STR_PAD_LEFT);
-                    $ipk_awal = 0.00;
-                    $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
-                    $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $id);
-                    $stmt_mhs->execute();
-                    $stmt_mhs->close();
-                } else {
-                    $stmt_upd = $conn->prepare("UPDATE mahasiswa SET nama = ? WHERE akun_id = ?");
-                    $stmt_upd->bind_param("si", $nama, $id);
-                    $stmt_upd->execute();
-                    $stmt_upd->close();
+            if ($akunObj->updateAkun($id, $username, $password_baru, $nama, $role_user)) {
+                if ($id == $_SESSION['user_id']) {
+                    $_SESSION['nama'] = $nama;
+                    $nama_user = $nama;
                 }
+                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
+            } else {
+                $pesan = "<div class='alert alert-danger alert-dismissible fade show' role='alert'>Gagal memperbarui data akun.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
             }
-            
-            if ($id == $_SESSION['user_id']) {
-                $_SESSION['nama'] = $nama;
-                $nama_user = $nama;
-            }
-            
-            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
         }
     }
 
