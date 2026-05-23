@@ -1,7 +1,5 @@
 <?php
 session_start();
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-
 if (isset($_SESSION['user_id'])) {
     header("Location: master_mahasiswa.php");
     exit;
@@ -14,37 +12,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = $_POST['username'];
     $password = $_POST['password'];
 
-    try {
-        $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-        
-        $stmt = $conn->prepare("SELECT id, username, password, nama, role FROM akun WHERE username = ?");
-        $stmt->bind_param("s", $username);
-        $stmt->execute();
-        $result = $stmt->get_result();
+    $stmt = $conn->prepare("SELECT id, username, password, nama, role FROM akun WHERE username = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
-        if ($row = $result->fetch_assoc()) {
-            if (password_verify($password, $row['password'])) {
-                $_SESSION['user_id']  = $row['id'];
-                $_SESSION['username'] = $row['username'];
-                $_SESSION['nama']     = $row['nama'];
-                $_SESSION['role']     = $row['role'];
+    if ($row = $result->fetch_assoc()) {
+        if (password_verify($password, $row['password'])) {
+            $_SESSION['user_id']  = $row['id'];
+            $_SESSION['username'] = $row['username'];
+            $_SESSION['nama']     = $row['nama'];
+            $_SESSION['role']     = $row['role'];
 
-                if ($_SESSION['role'] === 'mahasiswa') {
-                    header("Location: pendaftaran_fakultas.php");
-                } else {
-                    header("Location: master_mahasiswa.php");
-                }
-                exit;
+            if ($_SESSION['role'] === 'mahasiswa') {
+                header("Location: pendaftaran_fakultas.php");
             } else {
-                $error = "Password yang Anda masukkan salah.";
+                header("Location: master_mahasiswa.php");
             }
+            exit;
         } else {
-            $error = "Username tidak ditemukan.";
+            $error = "Password yang Anda masukkan salah.";
         }
-        $stmt->close();
-        $conn->close();
-    } catch (mysqli_sql_exception $e) {
-        $error = "Kesalahan Sistem: " . $e->getMessage();
+    } else {
+        $error = "Username tidak ditemukan.";
     }
 }
 ?>

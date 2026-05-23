@@ -1,7 +1,5 @@
 <?php
 session_start();
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-
 if (!isset($_SESSION['role'])) {
     header("Location: login.php");
     exit;
@@ -20,10 +18,9 @@ $pesan = '';
 $edit_mode = false;
 $edit_nim = ''; $edit_nama = ''; $edit_ipk = '';
 
-try {
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+$edit_nim = ''; $edit_nama = ''; $edit_ipk = '';
 
-    // DELETE (Hanya Sysadmin)
+// DELETE (Hanya Sysadmin)
     if (isset($_GET['hapus'])) {
         if ($role_aktif === 'sysadmin') {
             $nim_hapus = $_GET['hapus'];
@@ -42,24 +39,17 @@ try {
         if ($role_aktif === 'sysadmin' || $role_aktif === 'petugas_pmb') {
             $nim = $_POST['nim']; $nama = $_POST['nama']; $ipk = $_POST['ipk'];
             if (isset($_POST['perbarui'])) {
-                $conn->begin_transaction();
-                try {
-                    $stmt = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE nim = ?");
-                    $stmt->bind_param("sds", $nama, $ipk, $nim);
-                    $stmt->execute();
-                    $stmt->close();
-                    
-                    $stmt_upd_akun = $conn->prepare("UPDATE akun a JOIN mahasiswa m ON a.id = m.akun_id SET a.nama = ? WHERE m.nim = ?");
-                    $stmt_upd_akun->bind_param("ss", $nama, $nim);
-                    $stmt_upd_akun->execute();
-                    $stmt_upd_akun->close();
+                $stmt = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE nim = ?");
+                $stmt->bind_param("sds", $nama, $ipk, $nim);
+                $stmt->execute();
+                $stmt->close();
+                
+                $stmt_upd_akun = $conn->prepare("UPDATE akun a JOIN mahasiswa m ON a.id = m.akun_id SET a.nama = ? WHERE m.nim = ?");
+                $stmt_upd_akun->bind_param("ss", $nama, $nim);
+                $stmt_upd_akun->execute();
+                $stmt_upd_akun->close();
 
-                    $conn->commit();
-                    $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data profil mahasiswa berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-                } catch (Exception $e) {
-                    $conn->rollback();
-                    $pesan = "<div class='alert alert-danger'>Gagal memperbarui data: " . $e->getMessage() . "</div>";
-                }
+                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data profil mahasiswa berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
             }
         }
     }
@@ -77,9 +67,6 @@ try {
         }
         $stmt->close();
     }
-} catch (mysqli_sql_exception $e) {
-    $pesan = "<div class='alert alert-danger'>Kesalahan Sistem: " . $e->getMessage() . "</div>";
-}
 ?>
 
 <!DOCTYPE html>

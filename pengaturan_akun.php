@@ -1,7 +1,5 @@
 <?php
 session_start();
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit;
@@ -11,41 +9,31 @@ require_once 'config.php';
 $pesan = '';
 $user_id = $_SESSION['user_id'];
 
-try {
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-
-    if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $nama_baru = $_POST['nama'];
         $pwd_baru  = $_POST['password_baru'];
 
-        $conn->begin_transaction();
-        try {
-            if (!empty($pwd_baru)) {
-                $pwd_hashed = password_hash($pwd_baru, PASSWORD_DEFAULT);
-                $stmt = $conn->prepare("UPDATE akun SET nama = ?, password = ? WHERE id = ?");
-                $stmt->bind_param("ssi", $nama_baru, $pwd_hashed, $user_id);
-            } else {
-                $stmt = $conn->prepare("UPDATE akun SET nama = ? WHERE id = ?");
-                $stmt->bind_param("si", $nama_baru, $user_id);
-            }
-            $stmt->execute();
-            $stmt->close();
-            
-            if ($_SESSION['role'] === 'mahasiswa' && isset($_POST['ipk'])) {
-                $ipk_baru = $_POST['ipk'];
-                $stmt_mhs = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE akun_id = ?");
-                $stmt_mhs->bind_param("sdi", $nama_baru, $ipk_baru, $user_id);
-                $stmt_mhs->execute();
-                $stmt_mhs->close();
-            }
-
-            $conn->commit();
-            $_SESSION['nama'] = $nama_baru; 
-            $pesan = "<div class='alert alert-success'>Data profil Anda berhasil diperbarui!</div>";
-        } catch (Exception $e) {
-            $conn->rollback();
-            $pesan = "<div class='alert alert-danger'>Gagal memperbarui data: " . $e->getMessage() . "</div>";
+        if (!empty($pwd_baru)) {
+            $pwd_hashed = password_hash($pwd_baru, PASSWORD_DEFAULT);
+            $stmt = $conn->prepare("UPDATE akun SET nama = ?, password = ? WHERE id = ?");
+            $stmt->bind_param("ssi", $nama_baru, $pwd_hashed, $user_id);
+        } else {
+            $stmt = $conn->prepare("UPDATE akun SET nama = ? WHERE id = ?");
+            $stmt->bind_param("si", $nama_baru, $user_id);
         }
+        $stmt->execute();
+        $stmt->close();
+        
+        if ($_SESSION['role'] === 'mahasiswa' && isset($_POST['ipk'])) {
+            $ipk_baru = $_POST['ipk'];
+            $stmt_mhs = $conn->prepare("UPDATE mahasiswa SET nama = ?, ipk = ? WHERE akun_id = ?");
+            $stmt_mhs->bind_param("sdi", $nama_baru, $ipk_baru, $user_id);
+            $stmt_mhs->execute();
+            $stmt_mhs->close();
+        }
+
+        $_SESSION['nama'] = $nama_baru; 
+        $pesan = "<div class='alert alert-success'>Data profil Anda berhasil diperbarui!</div>";
     }
 
     $stmt_fetch = $conn->prepare("
@@ -58,10 +46,6 @@ try {
     $stmt_fetch->execute();
     $user_data = $stmt_fetch->get_result()->fetch_assoc();
     $stmt_fetch->close();
-    $conn->close();
-} catch (mysqli_sql_exception $e) {
-    $pesan = "<div class='alert alert-danger'>Koneksi gagal: " . $e->getMessage() . "</div>";
-}
 ?>
 
 <!DOCTYPE html>

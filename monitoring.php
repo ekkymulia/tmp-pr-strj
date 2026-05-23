@@ -1,7 +1,5 @@
 <?php
 session_start();
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-
 // Proteksi: Halaman ini SANGAT KRITIKAL, HANYA boleh diakses Sysadmin
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'sysadmin') {
     die("<h2 style='color:red; text-align:center;'>Akses Ditolak: Khusus Sysadmin!</h2>");
@@ -13,9 +11,6 @@ require_once 'config.php';
 $db_connections = 0;
 $max_connections = 151; // Default maksimal koneksi MySQL biasanya 151
 $server_load = [0, 0, 0]; 
-
-try {
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 
     // 1. Memantau Resource Database (Jumlah Koneksi Aktif)
     $result = $conn->query("SHOW STATUS LIKE 'Threads_connected'");
@@ -29,17 +24,11 @@ try {
         $max_connections = (int)$row_max['Value'];
     }
 
-    $conn->close();
-
     // 2. Memantau Resource Server (CPU Load Average)
     // Fungsi bawaan PHP ini bekerja di OS berbasis Linux/Unix
     if (function_exists('sys_getloadavg')) {
         $server_load = sys_getloadavg(); 
     }
-
-} catch (mysqli_sql_exception $e) {
-    $error_msg = $e->getMessage();
-}
 
 // Menghitung persentase untuk visualisasi
 $persentase_db = ($db_connections / $max_connections) * 100;

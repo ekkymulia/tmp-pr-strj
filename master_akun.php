@@ -1,6 +1,5 @@
 <?php
 session_start();
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'sysadmin') {
     header("Location: master_mahasiswa.php");
@@ -14,9 +13,6 @@ require_once 'config.php';
 $pesan = '';
 $edit_mode = false;
 $edit_id = ''; $edit_username = ''; $edit_nama = ''; $edit_role_user = '';
-
-try {
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 
     // DELETE
     if (isset($_GET['hapus'])) {
@@ -40,73 +36,59 @@ try {
         $password_baru = $_POST['password'];
 
         if (isset($_POST['tambah'])) {
-            $conn->begin_transaction();
-            try {
-                $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
-                $stmt = $conn->prepare("INSERT INTO akun (username, password, nama, role) VALUES (?, ?, ?, ?)");
-                $stmt->bind_param("ssss", $username, $password_hashed, $nama, $role_user);
-                $stmt->execute();
-                $new_akun_id = $conn->insert_id;
-                $stmt->close();
-                
-                if ($role_user === 'mahasiswa') {
-                    $nim_baru = 'PMB' . str_pad($new_akun_id, 4, '0', STR_PAD_LEFT);
-                    $ipk_awal = 0.00;
-                    $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
-                    $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $new_akun_id);
-                    $stmt_mhs->execute();
-                    $stmt_mhs->close();
-                }
-                
-                $conn->commit();
-                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Akun baru berhasil ditambahkan beserta profil jika Mahasiswa!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-            } catch (Exception $e) {
-                $conn->rollback();
-                throw $e;
+            $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
+            $stmt = $conn->prepare("INSERT INTO akun (username, password, nama, role) VALUES (?, ?, ?, ?)");
+            $stmt->bind_param("ssss", $username, $password_hashed, $nama, $role_user);
+            $stmt->execute();
+            $new_akun_id = $conn->insert_id;
+            $stmt->close();
+            
+            if ($role_user === 'mahasiswa') {
+                $nim_baru = 'PMB' . str_pad($new_akun_id, 4, '0', STR_PAD_LEFT);
+                $ipk_awal = 0.00;
+                $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
+                $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $new_akun_id);
+                $stmt_mhs->execute();
+                $stmt_mhs->close();
             }
+            
+            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Akun baru berhasil ditambahkan beserta profil jika Mahasiswa!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
         } elseif (isset($_POST['perbarui'])) {
             $id = $_POST['id'];
-            $conn->begin_transaction();
-            try {
-                if (!empty($password_baru)) {
-                    $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
-                    $stmt = $conn->prepare("UPDATE akun SET username = ?, password = ?, nama = ?, role = ? WHERE id = ?");
-                    $stmt->bind_param("ssssi", $username, $password_hashed, $nama, $role_user, $id);
-                } else {
-                    $stmt = $conn->prepare("UPDATE akun SET username = ?, nama = ?, role = ? WHERE id = ?");
-                    $stmt->bind_param("sssi", $username, $nama, $role_user, $id);
-                }
-                $stmt->execute();
-                $stmt->close();
-                
-                if ($role_user === 'mahasiswa') {
-                    $cek_mhs = $conn->query("SELECT nim FROM mahasiswa WHERE akun_id = $id");
-                    if ($cek_mhs->num_rows == 0) {
-                        $nim_baru = 'PMB' . str_pad($id, 4, '0', STR_PAD_LEFT);
-                        $ipk_awal = 0.00;
-                        $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
-                        $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $id);
-                        $stmt_mhs->execute();
-                        $stmt_mhs->close();
-                    } else {
-                        $stmt_upd = $conn->prepare("UPDATE mahasiswa SET nama = ? WHERE akun_id = ?");
-                        $stmt_upd->bind_param("si", $nama, $id);
-                        $stmt_upd->execute();
-                        $stmt_upd->close();
-                    }
-                }
-                
-                if ($id == $_SESSION['user_id']) {
-                    $_SESSION['nama'] = $nama;
-                    $nama_user = $nama;
-                }
-                
-                $conn->commit();
-                $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
-            } catch (Exception $e) {
-                $conn->rollback();
-                throw $e;
+            if (!empty($password_baru)) {
+                $password_hashed = password_hash($password_baru, PASSWORD_DEFAULT);
+                $stmt = $conn->prepare("UPDATE akun SET username = ?, password = ?, nama = ?, role = ? WHERE id = ?");
+                $stmt->bind_param("ssssi", $username, $password_hashed, $nama, $role_user, $id);
+            } else {
+                $stmt = $conn->prepare("UPDATE akun SET username = ?, nama = ?, role = ? WHERE id = ?");
+                $stmt->bind_param("sssi", $username, $nama, $role_user, $id);
             }
+            $stmt->execute();
+            $stmt->close();
+            
+            if ($role_user === 'mahasiswa') {
+                $cek_mhs = $conn->query("SELECT nim FROM mahasiswa WHERE akun_id = $id");
+                if ($cek_mhs->num_rows == 0) {
+                    $nim_baru = 'PMB' . str_pad($id, 4, '0', STR_PAD_LEFT);
+                    $ipk_awal = 0.00;
+                    $stmt_mhs = $conn->prepare("INSERT INTO mahasiswa (nim, nama, ipk, akun_id) VALUES (?, ?, ?, ?)");
+                    $stmt_mhs->bind_param("ssdi", $nim_baru, $nama, $ipk_awal, $id);
+                    $stmt_mhs->execute();
+                    $stmt_mhs->close();
+                } else {
+                    $stmt_upd = $conn->prepare("UPDATE mahasiswa SET nama = ? WHERE akun_id = ?");
+                    $stmt_upd->bind_param("si", $nama, $id);
+                    $stmt_upd->execute();
+                    $stmt_upd->close();
+                }
+            }
+            
+            if ($id == $_SESSION['user_id']) {
+                $_SESSION['nama'] = $nama;
+                $nama_user = $nama;
+            }
+            
+            $pesan = "<div class='alert alert-success alert-dismissible fade show' role='alert'>Data akun berhasil diperbarui!<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>";
         }
     }
 
@@ -126,13 +108,6 @@ try {
         }
         $stmt->close();
     }
-} catch (mysqli_sql_exception $e) {
-    if ($e->getCode() == 1062) {
-        $pesan = "<div class='alert alert-danger'>Kesalahan: Username sudah digunakan!</div>";
-    } else {
-        $pesan = "<div class='alert alert-danger'>Kesalahan Sistem: " . $e->getMessage() . "</div>";
-    }
-}
 ?>
 
 <!DOCTYPE html>

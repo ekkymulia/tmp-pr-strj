@@ -1,7 +1,5 @@
 <?php
 session_start();
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-
 if (!isset($_SESSION['role'])) {
     header("Location: login.php");
     exit;
@@ -16,10 +14,7 @@ $nama_user  = $_SESSION['nama'];
 require_once 'config.php';
 $pesan = '';
 
-try {
-    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-
-    // Cek dan buat dummy fakultas jika kosong
+// Cek dan buat dummy fakultas jika kosong
     $cek_fak = $conn->query("SELECT COUNT(*) AS total FROM fakultas");
     $row_fak = $cek_fak->fetch_assoc();
     if ($row_fak['total'] == 0) {
@@ -34,25 +29,18 @@ try {
         $id_hapus = $_GET['hapus'];
         $fakultas_hapus = $_GET['fakultas'];
         
-        $conn->begin_transaction();
-        try {
-            $stmt = $conn->prepare("DELETE FROM pendaftaran_fakultas WHERE id_daftar = ?");
-            $stmt->bind_param("i", $id_hapus);
-            $stmt->execute();
-            $stmt->close();
-
-            // Kurangi kuota yang terisi karena trigger hanya ada untuk INSERT
+        $stmt = $conn->prepare("DELETE FROM pendaftaran_fakultas WHERE id_daftar = ?");
+        $stmt->bind_param("i", $id_hapus);
+        if ($stmt->execute()) {
             $stmt2 = $conn->prepare("UPDATE fakultas SET terisi = terisi - 1 WHERE kode_fakultas = ? AND terisi > 0");
             $stmt2->bind_param("s", $fakultas_hapus);
             $stmt2->execute();
             $stmt2->close();
-
-            $conn->commit();
             $pesan = "<div class='alert alert-success alert-dismissible fade show'>Data pendaftaran berhasil dihapus.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
-        } catch (Exception $e) {
-            $conn->rollback();
-            $pesan = "<div class='alert alert-danger'>Gagal menghapus pendaftaran: " . $e->getMessage() . "</div>";
+        } else {
+            $pesan = "<div class='alert alert-danger'>Gagal menghapus pendaftaran.</div>";
         }
+        $stmt->close();
     }
 
     // CREATE PENDAFTARAN
@@ -69,16 +57,14 @@ try {
         if ($hasil_cek->num_rows > 0) {
             $pesan = "<div class='alert alert-warning alert-dismissible fade show'>Mahasiswa ini sudah terdaftar di fakultas tersebut.<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
         } else {
-            try {
-                $stmt = $conn->prepare("INSERT INTO pendaftaran_fakultas (nim, kode_fakultas) VALUES (?, ?)");
-                $stmt->bind_param("ss", $nim, $kode_fakultas);
-                $stmt->execute();
+            $stmt = $conn->prepare("INSERT INTO pendaftaran_fakultas (nim, kode_fakultas) VALUES (?, ?)");
+            $stmt->bind_param("ss", $nim, $kode_fakultas);
+            if ($stmt->execute()) {
                 $pesan = "<div class='alert alert-success alert-dismissible fade show'>Pendaftaran Fakultas berhasil!<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
-                $stmt->close();
-            } catch (mysqli_sql_exception $e) {
-                // Menangkap pesan error dari trigger (Kuota Penuh)
-                $pesan = "<div class='alert alert-danger alert-dismissible fade show'>" . htmlspecialchars($e->getMessage()) . "<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
+            } else {
+                $pesan = "<div class='alert alert-danger alert-dismissible fade show'>Gagal mendaftar (Mungkin Kuota Penuh).<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>";
             }
+            $stmt->close();
         }
         $cek_daftar->close();
     }
@@ -110,9 +96,6 @@ try {
         $opsi_fakultas .= "<option value='" . $fak['kode_fakultas'] . "' $disabled>" . $fak['kode_fakultas'] . " - " . htmlspecialchars($fak['nama_fakultas']) . $status . "</option>";
     }
 
-} catch (mysqli_sql_exception $e) {
-    $pesan = "<div class='alert alert-danger'>Kesalahan Sistem: " . $e->getMessage() . "</div>";
-}
 ?>
 <!DOCTYPE html>
 <html lang="id">
